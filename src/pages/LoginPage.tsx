@@ -10,7 +10,7 @@ export const LoginPage: React.FC = () => {
   const handleLogin = async (formData: { email: string; password: string }) => {
     try {
       await login(formData);
-      navigate('/dashboard');
+      navigate('/artesian/dashboard');
     } catch (error) {
       // Error handling is done in the LoginScreen component
       throw error;

@@ -50,7 +50,7 @@ export const PreviewPublishPage: React.FC = () => {
       localStorage.removeItem('currentProduct');
       
       // Navigate to my products
-      navigate('/my-products');
+      navigate('/artesian/my-products');
     } catch (error) {
       console.error('Error saving product:', error);
       alert('Failed to save product. Please try again.');
@@ -62,7 +62,7 @@ export const PreviewPublishPage: React.FC = () => {
     if (currentProduct) {
       localStorage.setItem('currentProduct', JSON.stringify(currentProduct));
     }
-    navigate('/upload-product');
+    navigate('/artesian/upload-product');
   };
 
   // Redirect to login if not authenticated
@@ -73,7 +73,7 @@ export const PreviewPublishPage: React.FC = () => {
 
   // Redirect to upload if no product data
   if (!currentProduct) {
-    navigate('/upload-product');
+    navigate('/artesian/upload-product');
     return null;
   }
 

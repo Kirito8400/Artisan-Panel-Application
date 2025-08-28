@@ -34,7 +34,12 @@ export function FeaturedCategories() {
       }
       
       const data = await response.json();
-      setCategories(data.categories || []);
+      // Convert relative image paths to full URLs
+      const categoriesWithFullImageUrls = (data.categories || []).map(category => ({
+        ...category,
+        image: category.image.startsWith('http') ? category.image : `http://localhost:5000${category.image}`
+      }));
+      setCategories(categoriesWithFullImageUrls);
       setError(null);
     } catch (err) {
       console.error('Error fetching categories:', err);

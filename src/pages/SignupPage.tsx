@@ -12,9 +12,9 @@ export const SignupPage: React.FC = () => {
       const result = await signup(formData);
       
       if (result.requiresArtisanApplication) {
-        navigate('/artisan-application');
+        navigate('/artesian/application');
       } else {
-        navigate('/dashboard');
+        navigate('/artesian/dashboard');
       }
     } catch (error) {
       // Error handling is done in the SignupScreen component

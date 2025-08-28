@@ -97,7 +97,7 @@ export function MyProducts({ onBack, onUploadNew }: MyProductsProps) {
     if (product) {
       // Save product data for editing
       localStorage.setItem('editingProduct', JSON.stringify(product));
-      navigate('/upload-product', { state: { editingProduct: product } });
+      navigate('/artesian/upload-product', { state: { editingProduct: product } });
     }
   };
 

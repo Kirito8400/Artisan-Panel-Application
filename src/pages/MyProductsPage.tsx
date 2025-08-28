@@ -8,11 +8,11 @@ export const MyProductsPage: React.FC = () => {
   const { user } = useAuth();
 
   const handleBackToDashboard = () => {
-    navigate('/dashboard');
+    navigate('/artesian/dashboard');
   };
 
   const handleUploadNewProduct = () => {
-    navigate('/upload-product');
+    navigate('/artesian/upload-product');
   };
 
   // Redirect to login if not authenticated

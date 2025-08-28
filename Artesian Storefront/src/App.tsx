@@ -33,7 +33,18 @@ export default function App() {
       }
       
       const data = await response.json();
-      setProducts(data.products || []);
+      // Convert relative or blob image paths to full URLs and map imageUrl to image
+      const productsWithFullImageUrls = (data.products || []).map(product => ({
+        ...product,
+        image: product.imageUrl && product.imageUrl.startsWith('http') && !product.imageUrl.startsWith('blob:') 
+          ? product.imageUrl 
+          : product.imageUrl && product.imageUrl.startsWith('/uploads/')
+          ? `http://localhost:5000${product.imageUrl}`
+          : product.imageUrl || '', // Keep blob URLs as fallback for now
+        inStock: true, // Default to in stock
+        featured: false // Default to not featured
+      }));
+      setProducts(productsWithFullImageUrls);
       setError(null);
     } catch (err) {
       console.error('Error fetching products:', err);

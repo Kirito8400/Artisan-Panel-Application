@@ -30,7 +30,7 @@ export const ArtisanApplicationPage: React.FC = () => {
       }
       
       // Navigate to dashboard after successful application
-      navigate('/dashboard');
+      navigate('/artesian/dashboard');
     } catch (error) {
       console.error('Artisan application failed:', error);
       throw error;

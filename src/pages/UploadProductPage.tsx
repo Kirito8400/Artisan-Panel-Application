@@ -40,7 +40,7 @@ export const UploadProductPage: React.FC = () => {
   };
 
   const handleBackToDashboard = () => {
-    navigate('/dashboard');
+    navigate('/artesian/dashboard');
   };
 
   // Redirect to login if not authenticated

@@ -17,11 +17,11 @@ export const DashboardPage: React.FC = () => {
   };
 
   const handleNavigateToUploadProduct = () => {
-    navigate('/upload-product');
+    navigate('/artesian/upload-product');
   };
 
   const handleNavigateToMyProducts = () => {
-    navigate('/my-products');
+    navigate('/artesian/my-products');
   };
 
   // Redirect to login if not authenticated
