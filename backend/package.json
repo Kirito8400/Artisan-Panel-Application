@@ -1,0 +1,43 @@
+{
+  "name": "artisan-panel-backend",
+  "version": "1.0.0",
+  "description": "Backend API for Artisan Panel Application",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "build": "echo 'No build step required for Node.js backend'",
+    "test": "echo 'No tests specified yet'",
+    "lint": "echo 'No linting configured yet'",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "db:migrate:prod": "prisma migrate deploy",
+    "db:studio": "prisma studio",
+    "db:seed": "node prisma/seed.js",
+    "db:reset": "prisma migrate reset",
+    "db:format": "prisma format",
+    "setup": "npm install && npm run db:generate && npm run db:push",
+     "clean": "rm -rf node_modules package-lock.json && npm install"
+   },
+   "dependencies": {
+    "express": "^4.18.2",
+    "@prisma/client": "^6.14.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "helmet": "^7.1.0",
+    "express-rate-limit": "^7.1.5",
+    "dotenv": "^16.3.1",
+    "express-validator": "^7.0.1",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2",
+    "prisma": "^6.14.0"
+  },
+  "keywords": ["express", "prisma", "sqlite", "api", "artisan"],
+  "author": "Artisan Panel Team",
+  "license": "MIT"
+}

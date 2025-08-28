@@ -1,19 +1,68 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Badge } from './ui/badge';
 import { Upload, Package, DollarSign, Lightbulb, TrendingUp, Eye } from 'lucide-react';
-import type { User, Screen } from '../App';
+import type { User } from '../contexts/AuthContext';
 
 interface DashboardProps {
   user: User;
-  onNavigate: (screen: Screen) => void;
-  totalProducts: number;
-  publishedProducts: number;
+  onLogout: () => void;
+  onNavigateToUploadProduct: () => void;
+  onNavigateToMyProducts: () => void;
 }
 
-export function Dashboard({ user, onNavigate, totalProducts, publishedProducts }: DashboardProps) {
-  const pendingProducts = totalProducts - publishedProducts;
+export function Dashboard({ user, onLogout, onNavigateToUploadProduct, onNavigateToMyProducts }: DashboardProps) {
+  const navigate = useNavigate();
+  const [productStats, setProductStats] = useState({
+    total: 0,
+    published: 0,
+    pending: 0,
+    approved: 0
+  });
+  const [loading, setLoading] = useState(true);
+
+  // Fetch product statistics from API
+  useEffect(() => {
+    const fetchProductStats = async () => {
+      try {
+        const token = localStorage.getItem('authToken');
+        if (!token) return;
+
+        const response = await fetch('http://localhost:5000/api/products', {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          // Extract products array from API response
+          const products = data.products || [];
+          // Filter products by current user
+          const userProducts = products.filter((p: any) => p.userId === user?.id);
+          
+          const stats = {
+            total: userProducts.length,
+            published: userProducts.filter((p: any) => p.status === 'APPROVED').length,
+            pending: userProducts.filter((p: any) => p.status === 'PENDING').length,
+            approved: userProducts.filter((p: any) => p.status === 'APPROVED').length
+          };
+          
+          setProductStats(stats);
+        }
+      } catch (error) {
+        console.error('Failed to fetch product stats:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (user?.id) {
+      fetchProductStats();
+    }
+  }, [user?.id]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
@@ -24,9 +73,14 @@ export function Dashboard({ user, onNavigate, totalProducts, publishedProducts }
             <h1 className="text-3xl">Welcome back, {user.name}!</h1>
             <p className="text-muted-foreground">Manage your artisan business</p>
           </div>
-          <Badge variant="secondary" className="px-3 py-1">
-            Verified Artisan
-          </Badge>
+          <div className="flex items-center gap-3">
+            <Badge variant="secondary" className="px-3 py-1">
+              Verified Artisan
+            </Badge>
+            <Button variant="outline" onClick={onLogout}>
+              Logout
+            </Button>
+          </div>
         </div>
 
         {/* Stats Cards */}
@@ -50,9 +104,9 @@ export function Dashboard({ user, onNavigate, totalProducts, publishedProducts }
               <Package className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl">{publishedProducts}</div>
+              <div className="text-2xl">{loading ? '...' : productStats.published}</div>
               <p className="text-xs text-muted-foreground">
-                {pendingProducts} pending approval
+                {productStats.pending} pending approval
               </p>
             </CardContent>
           </Card>
@@ -90,7 +144,7 @@ export function Dashboard({ user, onNavigate, totalProducts, publishedProducts }
             <CardContent>
               <Button 
                 className="w-full" 
-                onClick={() => onNavigate('upload-product')}
+                onClick={onNavigateToUploadProduct}
               >
                 Start Upload
               </Button>
@@ -115,7 +169,7 @@ export function Dashboard({ user, onNavigate, totalProducts, publishedProducts }
               <Button 
                 variant="outline" 
                 className="w-full"
-                onClick={() => onNavigate('my-products')}
+                onClick={onNavigateToMyProducts}
               >
                 View Products
               </Button>
@@ -184,7 +238,7 @@ export function Dashboard({ user, onNavigate, totalProducts, publishedProducts }
               <Button 
                 size="sm" 
                 variant="outline"
-                onClick={() => onNavigate('upload-product')}
+                onClick={onNavigateToUploadProduct}
               >
                 <Upload className="w-4 h-4 mr-1" />
                 Quick Upload

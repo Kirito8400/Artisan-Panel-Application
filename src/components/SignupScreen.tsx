@@ -13,15 +13,50 @@ interface SignupScreenProps {
 
 export function SignupScreen({ onSignup, onNavigateToLogin }: SignupScreenProps) {
   const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
+    username: '',
     email: '',
+    password: '',
+    confirmPassword: '',
     isNewArtisan: false
   });
+  const [errors, setErrors] = useState<{[key: string]: string}>({});
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSignup(formData);
+    
+    // Validate form
+    const newErrors: {[key: string]: string} = {};
+    
+    if (!formData.username.trim()) {
+      newErrors.username = 'Username is required';
+    }
+    
+    if (!formData.email.trim()) {
+      newErrors.email = 'Email is required';
+    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
+      newErrors.email = 'Email is invalid';
+    }
+    
+    if (!formData.password) {
+      newErrors.password = 'Password is required';
+    } else if (formData.password.length < 6) {
+      newErrors.password = 'Password must be at least 6 characters';
+    }
+    
+    if (formData.password !== formData.confirmPassword) {
+      newErrors.confirmPassword = 'Passwords do not match';
+    }
+    
+    setErrors(newErrors);
+    
+    if (Object.keys(newErrors).length === 0) {
+      onSignup({
+        username: formData.username,
+        email: formData.email,
+        password: formData.password,
+        isNewArtisan: formData.isNewArtisan
+      });
+    }
   };
 
   const handleInputChange = (field: string, value: string | boolean) => {
@@ -51,38 +86,55 @@ export function SignupScreen({ onSignup, onNavigateToLogin }: SignupScreenProps)
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="name">Full Name</Label>
+              <Label htmlFor="username">Username</Label>
               <Input
-                id="name"
+                id="username"
                 type="text"
-                placeholder="John Doe"
-                value={formData.name}
-                onChange={(e) => handleInputChange('name', e.target.value)}
+                placeholder="johndoe"
+                value={formData.username}
+                onChange={(e) => handleInputChange('username', e.target.value)}
                 required
               />
+              {errors.username && <p className="text-sm text-red-500">{errors.username}</p>}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="phone">Phone Number</Label>
-              <Input
-                id="phone"
-                type="tel"
-                placeholder="+1 (555) 123-4567"
-                value={formData.phone}
-                onChange={(e) => handleInputChange('phone', e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="email">Email (Optional)</Label>
+              <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
                 type="email"
                 placeholder="john@example.com"
                 value={formData.email}
                 onChange={(e) => handleInputChange('email', e.target.value)}
+                required
               />
+              {errors.email && <p className="text-sm text-red-500">{errors.email}</p>}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                placeholder="Enter your password"
+                value={formData.password}
+                onChange={(e) => handleInputChange('password', e.target.value)}
+                required
+              />
+              {errors.password && <p className="text-sm text-red-500">{errors.password}</p>}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="confirmPassword">Confirm Password</Label>
+              <Input
+                id="confirmPassword"
+                type="password"
+                placeholder="Confirm your password"
+                value={formData.confirmPassword}
+                onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
+                required
+              />
+              {errors.confirmPassword && <p className="text-sm text-red-500">{errors.confirmPassword}</p>}
             </div>
 
             <div className="flex items-center space-x-2">

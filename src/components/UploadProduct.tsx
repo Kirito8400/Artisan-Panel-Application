@@ -6,7 +6,7 @@ import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Badge } from './ui/badge';
-import { ArrowLeft, Upload, Camera, Video, Mic, Wand2, Edit3 } from 'lucide-react';
+import { ArrowLeft, Upload, Camera, Video, Wand2, Edit3, Sparkles } from 'lucide-react';
 
 interface UploadProductProps {
   onNext: (product: any) => void;
@@ -16,6 +16,8 @@ interface UploadProductProps {
 export function UploadProduct({ onNext, onBack }: UploadProductProps) {
   const [selectedTab, setSelectedTab] = useState('photo');
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [uploadedFileUrl, setUploadedFileUrl] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
   const [aiGenerated, setAiGenerated] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [formData, setFormData] = useState({
@@ -27,50 +29,204 @@ export function UploadProduct({ onNext, onBack }: UploadProductProps) {
   });
   const [manualEdit, setManualEdit] = useState(false);
 
-  const handleFileUpload = (file: File) => {
-    setUploadedFile(file);
-    // Simulate AI analysis after file upload
-    if (!aiGenerated) {
-      generateAIContent(file);
+  const handleFileUpload = async (file: File) => {
+    setIsUploading(true);
+    try {
+      // Create FormData for file upload
+      const formData = new FormData();
+      formData.append('file', file);
+
+      // Upload file to server
+      const response = await fetch('http://localhost:5000/api/upload', {
+        method: 'POST',
+        body: formData
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        setUploadedFile(file);
+        setUploadedFileUrl(result.fullUrl);
+        
+        // Reset the file input to allow re-uploading the same file
+        const fileInput = document.querySelector(`input[type="file"]`) as HTMLInputElement;
+        if (fileInput) {
+          fileInput.value = '';
+        }
+        
+        // Optionally trigger AI content generation
+        if (!aiGenerated) {
+          generateAIContent(file);
+        }
+      } else {
+        console.error('Failed to upload file');
+        alert('Failed to upload file. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error uploading file:', error);
+      alert('Error uploading file. Please try again.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (files && files.length > 0) {
+      handleFileUpload(files[0]);
     }
   };
 
   const generateAIContent = async (file: File) => {
     setIsGenerating(true);
     
-    // Simulate AI processing time
-    setTimeout(() => {
+    try {
+      // For now, we'll use a general prompt since we can't send the actual image to Perplexity
+      // In a production app, you'd use a vision model or image analysis service first
+      const response = await fetch('https://api.perplexity.ai/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${import.meta.env.VITE_PERPLEXITY_API_KEY}`
+        },
+        body: JSON.stringify({
+          model: 'sonar-pro',
+          messages: [
+            {
+              role: 'system',
+              content: 'You are an expert in artisan products and crafts. Generate realistic product details for a handmade artisan item. Provide a JSON response with title, description, price (as string), category, and materials fields. Make it sound authentic and appealing to buyers of handcrafted goods.'
+            },
+            {
+              role: 'user',
+              content: `Generate product details for an artisan handmade item. The file uploaded is named "${file.name}". Please provide realistic details in JSON format with fields: title, description, price, category, materials.`
+            }
+          ],
+          max_tokens: 400,
+          temperature: 0.8
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`API request failed: ${response.status}`);
+      }
+
+      const data = await response.json();
+      const aiResponse = data.choices[0]?.message?.content?.trim();
+      
+      if (aiResponse) {
+        try {
+          // Try to parse JSON response
+          const jsonMatch = aiResponse.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const aiData = JSON.parse(jsonMatch[0]);
+            setFormData({
+              title: aiData.title || '',
+              description: aiData.description || '',
+              price: aiData.price || '',
+              category: aiData.category || '',
+              materials: aiData.materials || ''
+            });
+            setAiGenerated(true);
+          } else {
+            throw new Error('No valid JSON found in response');
+          }
+        } catch (parseError) {
+          console.error('Failed to parse AI response:', parseError);
+          throw parseError;
+        }
+      } else {
+        throw new Error('No AI response received');
+      }
+    } catch (error) {
+      console.error('AI Content generation failed:', error);
+      // Fallback to mock data if API fails
       const mockAIData = {
-        title: 'Handcrafted Ceramic Bowl',
-        description: 'Beautiful handmade ceramic bowl with intricate patterns. Perfect for serving salads, fruits, or as a decorative piece. Made with traditional pottery techniques and fired at high temperature for durability.',
+        title: 'Handcrafted Artisan Piece',
+        description: 'Beautiful handmade item crafted with traditional techniques. Perfect for collectors and those who appreciate authentic craftsmanship.',
         price: '45',
-        category: 'Ceramics',
-        materials: 'Clay, Natural Glazes'
+        category: 'Handmade',
+        materials: 'Natural Materials'
       };
       
       setFormData(mockAIData);
       setAiGenerated(true);
+    } finally {
       setIsGenerating(false);
-    }, 2000);
+    }
   };
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
-    if (aiGenerated && !manualEdit) {
+    if (aiGenerated) {
       setManualEdit(true);
+    }
+  };
+
+  const handleAIEnhance = async (field: string) => {
+    if (field === 'description' && formData.description) {
+      setIsGenerating(true);
+      
+      try {
+        const response = await fetch('https://api.perplexity.ai/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${import.meta.env.VITE_PERPLEXITY_API_KEY}`
+          },
+          body: JSON.stringify({
+            model: 'sonar-pro',
+            messages: [
+              {
+                role: 'system',
+                content: 'You are an expert copywriter specializing in artisan product descriptions. Enhance the given product description to make it more compelling, detailed, and marketable while maintaining authenticity. Focus on craftsmanship, quality, and unique selling points. Keep the enhanced description under 200 words.'
+              },
+              {
+                role: 'user',
+                content: `Please enhance this artisan product description: "${formData.description}"`
+              }
+            ],
+            max_tokens: 300,
+            temperature: 0.7
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(`API request failed: ${response.status}`);
+        }
+
+        const data = await response.json();
+        const enhancedDescription = data.choices[0]?.message?.content?.trim();
+        
+        if (enhancedDescription) {
+          setFormData(prev => ({ ...prev, description: enhancedDescription }));
+          setAiGenerated(true);
+        } else {
+          throw new Error('No enhanced description received');
+        }
+      } catch (error) {
+        console.error('AI Enhancement failed:', error);
+        // Fallback to original mock behavior if API fails
+        const enhancedDescriptions = [
+          `${formData.description} This exquisite handcrafted piece showcases traditional artisan techniques passed down through generations. Each detail reflects the maker's dedication to quality and artistic expression.`,
+          `${formData.description} Meticulously crafted with attention to every detail, this unique piece embodies the perfect blend of functionality and artistic beauty, making it a treasured addition to any collection.`,
+          `${formData.description} Created with passion and expertise, this artisan piece represents hours of careful work and creative vision, resulting in a one-of-a-kind masterpiece that tells its own story.`
+        ];
+        
+        const randomEnhanced = enhancedDescriptions[Math.floor(Math.random() * enhancedDescriptions.length)];
+        setFormData(prev => ({ ...prev, description: randomEnhanced }));
+        setAiGenerated(true);
+      } finally {
+        setIsGenerating(false);
+      }
     }
   };
 
   const handleNext = () => {
     const product = {
       ...formData,
-      image: selectedTab === 'photo' ? uploadedFile : undefined,
-      video: selectedTab === 'video' ? uploadedFile : undefined,
-      audioNote: selectedTab === 'audio' ? uploadedFile : undefined,
-      price: parseFloat(formData.price),
-      id: Date.now().toString(),
-      status: 'pending' as const,
-      createdAt: new Date().toISOString().split('T')[0]
+      file: uploadedFile,
+      image: selectedTab === 'photo' ? uploadedFileUrl : undefined,
+      video: selectedTab === 'video' ? uploadedFileUrl : undefined,
+      price: parseFloat(formData.price)
     };
     onNext(product);
   };
@@ -100,7 +256,7 @@ export function UploadProduct({ onNext, onBack }: UploadProductProps) {
             </CardHeader>
             <CardContent>
               <Tabs value={selectedTab} onValueChange={setSelectedTab}>
-                <TabsList className="grid w-full grid-cols-3">
+                <TabsList className="grid w-full grid-cols-2">
                   <TabsTrigger value="photo">
                     <Camera className="w-4 h-4 mr-1" />
                     Photo
@@ -109,18 +265,20 @@ export function UploadProduct({ onNext, onBack }: UploadProductProps) {
                     <Video className="w-4 h-4 mr-1" />
                     Video
                   </TabsTrigger>
-                  <TabsTrigger value="audio">
-                    <Mic className="w-4 h-4 mr-1" />
-                    Audio
-                  </TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="photo" className="mt-4">
                   <div className="border-2 border-dashed border-border rounded-lg p-8 text-center">
-                    {uploadedFile && selectedTab === 'photo' ? (
+                    {isUploading ? (
+                      <div className="space-y-4">
+                        <Upload className="w-12 h-12 mx-auto text-primary animate-pulse" />
+                        <p className="text-lg">Uploading...</p>
+                        <p className="text-sm text-muted-foreground">Please wait while we upload your photo</p>
+                      </div>
+                    ) : uploadedFile && uploadedFileUrl && selectedTab === 'photo' ? (
                       <div className="space-y-2">
                         <img 
-                          src={URL.createObjectURL(uploadedFile)} 
+                          src={uploadedFileUrl} 
                           alt="Preview" 
                           className="max-h-48 mx-auto rounded"
                         />
@@ -135,20 +293,20 @@ export function UploadProduct({ onNext, onBack }: UploadProductProps) {
                             Best results with good lighting and multiple angles
                           </p>
                         </div>
-                        <label className="inline-block">
+                        <label htmlFor="photo-upload" className="inline-block">
                           <input
+                            id="photo-upload"
                             type="file"
                             accept="image/*"
                             className="sr-only"
-                            onChange={(e) => {
-                              if (e.target.files?.[0]) {
-                                handleFileUpload(e.target.files[0]);
-                              }
-                            }}
+                            onChange={handleFileChange}
+                            disabled={isUploading}
                           />
-                          <Button className="cursor-pointer">
-                            <Upload className="w-4 h-4 mr-2" />
-                            Choose Photos
+                          <Button asChild className="cursor-pointer" disabled={isUploading}>
+                            <span className="flex items-center">
+                              <Upload className="w-4 h-4 mr-2" />
+                              Choose Photos
+                            </span>
                           </Button>
                         </label>
                       </div>
@@ -172,20 +330,19 @@ export function UploadProduct({ onNext, onBack }: UploadProductProps) {
                             Show your product in action or creation process
                           </p>
                         </div>
-                        <label className="inline-block">
+                        <label htmlFor="video-upload" className="inline-block">
                           <input
+                            id="video-upload"
                             type="file"
                             accept="video/*"
                             className="sr-only"
-                            onChange={(e) => {
-                              if (e.target.files?.[0]) {
-                                handleFileUpload(e.target.files[0]);
-                              }
-                            }}
+                            onChange={handleFileChange}
                           />
-                          <Button className="cursor-pointer">
-                            <Upload className="w-4 h-4 mr-2" />
-                            Choose Video
+                          <Button asChild className="cursor-pointer">
+                            <span className="flex items-center">
+                              <Upload className="w-4 h-4 mr-2" />
+                              Choose Video
+                            </span>
                           </Button>
                         </label>
                       </div>
@@ -193,42 +350,7 @@ export function UploadProduct({ onNext, onBack }: UploadProductProps) {
                   </div>
                 </TabsContent>
 
-                <TabsContent value="audio" className="mt-4">
-                  <div className="border-2 border-dashed border-border rounded-lg p-8 text-center">
-                    {uploadedFile && selectedTab === 'audio' ? (
-                      <div className="space-y-2">
-                        <Mic className="w-12 h-12 mx-auto text-primary" />
-                        <p className="text-sm text-muted-foreground">{uploadedFile.name}</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        <Mic className="w-12 h-12 mx-auto text-muted-foreground" />
-                        <div>
-                          <p className="text-lg">Record voice note</p>
-                          <p className="text-sm text-muted-foreground">
-                            Tell the story behind your creation
-                          </p>
-                        </div>
-                        <label className="inline-block">
-                          <input
-                            type="file"
-                            accept="audio/*"
-                            className="sr-only"
-                            onChange={(e) => {
-                              if (e.target.files?.[0]) {
-                                handleFileUpload(e.target.files[0]);
-                              }
-                            }}
-                          />
-                          <Button className="cursor-pointer">
-                            <Upload className="w-4 h-4 mr-2" />
-                            Upload Audio
-                          </Button>
-                        </label>
-                      </div>
-                    )}
-                  </div>
-                </TabsContent>
+
               </Tabs>
             </CardContent>
           </Card>
@@ -280,7 +402,20 @@ export function UploadProduct({ onNext, onBack }: UploadProductProps) {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="description">Description</Label>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="description">Description</Label>
+                      <Button
+                         type="button"
+                         variant="ghost"
+                         size="sm"
+                         className="h-6 w-6 p-0 hover:bg-primary/10"
+                         onClick={() => handleAIEnhance('description')}
+                         title="Enhance with AI"
+                         disabled={!formData.description || isGenerating}
+                       >
+                         <Sparkles className="h-3 w-3 text-primary" />
+                       </Button>
+                    </div>
                     <Textarea
                       id="description"
                       placeholder="Describe your product"
@@ -326,9 +461,9 @@ export function UploadProduct({ onNext, onBack }: UploadProductProps) {
                   <Button 
                     className="w-full mt-6" 
                     onClick={handleNext}
-                    disabled={!uploadedFile || !formData.title || !formData.price}
+                    disabled={!uploadedFile || !uploadedFileUrl || !formData.title || !formData.price || isUploading}
                   >
-                    Preview & Publish
+                    {isUploading ? 'Uploading...' : 'Preview & Publish'}
                   </Button>
                 </>
               )}

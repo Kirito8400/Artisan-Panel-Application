@@ -2,43 +2,54 @@ import React, { useState } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Label } from './ui/label';
-import { Phone, Mail } from 'lucide-react';
+import { ArrowLeft, Mail } from 'lucide-react';
 
 interface LoginScreenProps {
-  onLogin: (method: 'phone' | 'google', data: any) => void;
+  onLogin: (data: any) => void;
   onNavigateToSignup: () => void;
 }
 
 export function LoginScreen({ onLogin, onNavigateToSignup }: LoginScreenProps) {
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [otp, setOtp] = useState('');
-  const [showOtp, setShowOtp] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [formData, setFormData] = useState({
+    email: '',
+    password: ''
+  });
+  const [errors, setErrors] = useState<{[key: string]: string}>({});
 
-  const handleSendOtp = async () => {
-    if (!phoneNumber) return;
-    
-    setIsLoading(true);
-    // Simulate API call
-    setTimeout(() => {
-      setShowOtp(true);
-      setIsLoading(false);
-    }, 1000);
-  };
-
-  const handleVerifyOtp = () => {
-    if (otp === '1234') { // Mock OTP verification
-      onLogin('phone', { phone: phoneNumber });
-    } else {
-      alert('Invalid OTP. Use 1234 for testing.');
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    // Clear error when user starts typing
+    if (errors[field]) {
+      setErrors(prev => ({ ...prev, [field]: '' }));
     }
   };
 
-  const handleGoogleLogin = () => {
-    // Simulate Google login
-    onLogin('google', { email: 'artisan@example.com' });
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    // Validate form
+    const newErrors: {[key: string]: string} = {};
+    
+    if (!formData.email.trim()) {
+      newErrors.email = 'Email is required';
+    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
+      newErrors.email = 'Email is invalid';
+    }
+    
+    if (!formData.password) {
+      newErrors.password = 'Password is required';
+    }
+    
+    setErrors(newErrors);
+    
+    if (Object.keys(newErrors).length === 0) {
+      onLogin({
+        email: formData.email,
+        password: formData.password,
+        method: 'email'
+      });
+    }
   };
 
   return (
@@ -50,81 +61,39 @@ export function LoginScreen({ onLogin, onNavigateToSignup }: LoginScreenProps) {
             Sign in to your artisan account
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <Tabs defaultValue="phone" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="phone">Phone</TabsTrigger>
-              <TabsTrigger value="google">Google</TabsTrigger>
-            </TabsList>
+        <CardContent className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="john@example.com"
+                value={formData.email}
+                onChange={(e) => handleInputChange('email', e.target.value)}
+                required
+              />
+              {errors.email && <p className="text-sm text-red-500">{errors.email}</p>}
+            </div>
             
-            <TabsContent value="phone" className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="phone"
-                    type="tel"
-                    placeholder="+1 (555) 123-4567"
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    disabled={showOtp}
-                  />
-                  <Button 
-                    variant="outline" 
-                    onClick={handleSendOtp}
-                    disabled={showOtp || !phoneNumber || isLoading}
-                  >
-                    <Phone className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-
-              {showOtp && (
-                <div className="space-y-2">
-                  <Label htmlFor="otp">Enter OTP</Label>
-                  <Input
-                    id="otp"
-                    type="text"
-                    placeholder="1234"
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value)}
-                    maxLength={4}
-                  />
-                  <Button 
-                    className="w-full" 
-                    onClick={handleVerifyOtp}
-                    disabled={!otp}
-                  >
-                    Verify OTP
-                  </Button>
-                  <p className="text-sm text-muted-foreground text-center">
-                    Use "1234" as OTP for testing
-                  </p>
-                </div>
-              )}
-
-              {!showOtp && (
-                <Button 
-                  className="w-full" 
-                  onClick={handleSendOtp}
-                  disabled={!phoneNumber || isLoading}
-                >
-                  {isLoading ? 'Sending...' : 'Send OTP'}
-                </Button>
-              )}
-            </TabsContent>
-
-            <TabsContent value="google" className="space-y-4">
-              <Button 
-                className="w-full" 
-                variant="outline"
-                onClick={handleGoogleLogin}
-              >
-                <Mail className="w-4 h-4 mr-2" />
-                Continue with Google
-              </Button>
-            </TabsContent>
-          </Tabs>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                placeholder="Enter your password"
+                value={formData.password}
+                onChange={(e) => handleInputChange('password', e.target.value)}
+                required
+              />
+              {errors.password && <p className="text-sm text-red-500">{errors.password}</p>}
+            </div>
+            
+            <Button type="submit" className="w-full">
+              <Mail className="mr-2 h-4 w-4" />
+              Sign In
+            </Button>
+          </form>
 
           <div className="mt-6 text-center">
             <p className="text-sm text-muted-foreground">

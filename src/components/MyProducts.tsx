@@ -1,44 +1,148 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Badge } from './ui/badge';
 import { Input } from './ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { ArrowLeft, Search, Plus, MoreVertical, Eye, Edit, Trash2 } from 'lucide-react';
+import { ArrowLeft, Search, Plus, MoreVertical, Eye, Edit, Trash2, Loader2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
-import type { Product } from '../App';
 import { ImageWithFallback } from './figma/ImageWithFallback';
+import { useAuth } from '../contexts/AuthContext';
+
+interface Product {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  imageUrl?: string;
+  status: string;
+  createdAt: string;
+  materials?: string;
+}
 
 interface MyProductsProps {
-  products: Product[];
   onBack: () => void;
   onUploadNew: () => void;
 }
 
-export function MyProducts({ products, onBack, onUploadNew }: MyProductsProps) {
+export function MyProducts({ onBack, onUploadNew }: MyProductsProps) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTab, setSelectedTab] = useState('all');
 
+  // Fetch products from API
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        const token = localStorage.getItem('authToken');
+        if (!token || !user?.id) return;
+
+        const response = await fetch('http://localhost:5000/api/products', {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          // Extract products array from API response
+          const allProducts = data.products || [];
+          // Filter products by current user
+          const userProducts = allProducts.filter((p: any) => p.userId === user?.id);
+          
+          // Map database fields to component expected format
+          const mappedProducts = userProducts.map((p: any) => ({
+            id: p.id.toString(),
+            name: p.name,
+            description: p.description,
+            price: p.price,
+            imageUrl: p.imageUrl,
+            status: p.status.toLowerCase(),
+            createdAt: p.createdAt,
+            materials: p.materials
+          }));
+          
+          setProducts(mappedProducts);
+        }
+      } catch (error) {
+        console.error('Failed to fetch products:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, [user?.id]);
+
   const filteredProducts = products.filter(product => {
-    const matchesSearch = product.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          product.description.toLowerCase().includes(searchQuery.toLowerCase());
     
     if (selectedTab === 'all') return matchesSearch;
-    if (selectedTab === 'published') return matchesSearch && product.status === 'published';
+    if (selectedTab === 'published') return matchesSearch && (product.status === 'published' || product.status === 'approved');
     if (selectedTab === 'pending') return matchesSearch && product.status === 'pending';
     
     return matchesSearch;
   });
 
-  const publishedCount = products.filter(p => p.status === 'published').length;
+  const publishedCount = products.filter(p => p.status === 'published' || p.status === 'approved').length;
   const pendingCount = products.filter(p => p.status === 'pending').length;
 
+  const handleEditProduct = (productId: string) => {
+    const product = products.find(p => p.id === productId);
+    if (product) {
+      // Save product data for editing
+      localStorage.setItem('editingProduct', JSON.stringify(product));
+      navigate('/upload-product', { state: { editingProduct: product } });
+    }
+  };
+
+  const handleDeleteProduct = async (productId: string) => {
+    try {
+      const token = localStorage.getItem('authToken');
+      if (!token) return;
+
+      const response = await fetch(`http://localhost:5000/api/products/${productId}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (response.ok) {
+        // Remove product from local state
+        setProducts(prev => prev.filter(p => p.id !== productId));
+      } else {
+        console.error('Failed to delete product');
+      }
+    } catch (error) {
+      console.error('Error deleting product:', error);
+    }
+  };
+
   const getStatusBadge = (status: string) => {
-    if (status === 'published') {
+    if (status === 'published' || status === 'approved') {
       return <Badge variant="default" className="bg-green-500">Published</Badge>;
     }
     return <Badge variant="secondary">Pending Approval</Badge>;
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-orange-50 to-yellow-100 p-4">
+        <div className="max-w-6xl mx-auto space-y-6">
+          <div className="flex items-center justify-center h-64">
+            <Loader2 className="w-8 h-8 animate-spin" />
+            <span className="ml-2">Loading products...</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 to-yellow-100 p-4">
@@ -131,10 +235,10 @@ export function MyProducts({ products, onBack, onUploadNew }: MyProductsProps) {
             {filteredProducts.map((product) => (
               <Card key={product.id} className="overflow-hidden hover:shadow-lg transition-shadow">
                 <div className="aspect-square bg-gray-100 relative">
-                  {product.image ? (
+                  {product.imageUrl ? (
                     <img 
-                      src={product.image} 
-                      alt={product.title}
+                      src={product.imageUrl} 
+                      alt={product.name}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -161,11 +265,14 @@ export function MyProducts({ products, onBack, onUploadNew }: MyProductsProps) {
                           <Eye className="w-4 h-4 mr-2" />
                           View Details
                         </DropdownMenuItem>
-                        <DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleEditProduct(product.id)}>
                           <Edit className="w-4 h-4 mr-2" />
                           Edit Product
                         </DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive">
+                        <DropdownMenuItem 
+                          className="text-destructive" 
+                          onClick={() => handleDeleteProduct(product.id)}
+                        >
                           <Trash2 className="w-4 h-4 mr-2" />
                           Delete
                         </DropdownMenuItem>
@@ -176,7 +283,7 @@ export function MyProducts({ products, onBack, onUploadNew }: MyProductsProps) {
                 
                 <CardContent className="p-4">
                   <div className="space-y-2">
-                    <h3 className="line-clamp-2">{product.title}</h3>
+                    <h3 className="line-clamp-2">{product.name}</h3>
                     <p className="text-sm text-muted-foreground line-clamp-2">
                       {product.description}
                     </p>

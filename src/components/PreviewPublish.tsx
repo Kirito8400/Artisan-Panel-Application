@@ -46,12 +46,18 @@ export function PreviewPublish({ product, onPublish, onBack }: PreviewPublishPro
               </CardHeader>
               <CardContent>
                 <div className="bg-white rounded-lg border p-6 space-y-4">
-                  {/* Product Image */}
+                  {/* Product Media */}
                   <div className="aspect-square bg-gray-100 rounded-lg overflow-hidden">
                     {product.image ? (
                       <img 
-                        src={URL.createObjectURL(product.image)} 
+                        src={product.image} 
                         alt={product.title}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : product.video ? (
+                      <video 
+                        src={product.video}
+                        controls
                         className="w-full h-full object-cover"
                       />
                     ) : (
@@ -176,7 +182,7 @@ export function PreviewPublish({ product, onPublish, onBack }: PreviewPublishPro
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Media type:</span>
                   <span className="capitalize">
-                    {product.image ? 'Photo' : product.video ? 'Video' : 'Audio'}
+                    {product.image ? 'Photo' : product.video ? 'Video' : 'None'}
                   </span>
                 </div>
                 <div className="flex justify-between">
