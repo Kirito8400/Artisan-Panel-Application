@@ -7,6 +7,7 @@ import { Header } from './Header';
 import { HeroSection } from './HeroSection';
 import { FeaturedCategories } from './FeaturedCategories';
 import { Footer } from './Footer';
+import '../../styles/storefront/index.css'
 
 interface StorefrontAppProps {
   className?: string;
@@ -30,21 +31,21 @@ export function StorefrontApp({ className }: StorefrontAppProps) {
         throw new Error('Failed to fetch products');
       }
       const data = await response.json();
-      
+
       // Map the API response to match our Product interface
       const mappedProducts: Product[] = (data.products || []).map((item: any) => ({
         id: item.id,
         name: item.name,
         description: item.description,
         price: item.price,
-        image: item.imageUrl?.startsWith('/uploads/') 
+        image: item.imageUrl?.startsWith('/uploads/')
           ? `http://localhost:5000${item.imageUrl}`
           : item.imageUrl || '',
         category: item.category,
         inStock: item.inStock ?? true,
         featured: item.featured ?? false
       }));
-      
+
       setProducts(mappedProducts);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
@@ -58,9 +59,9 @@ export function StorefrontApp({ className }: StorefrontAppProps) {
       <CartProvider>
         <div className={className}>
           <Header onBackToHome={() => setSelectedProduct(null)} />
-          <ProductDetail 
-            product={selectedProduct} 
-            onBack={() => setSelectedProduct(null)} 
+          <ProductDetail
+            product={selectedProduct}
+            onBack={() => setSelectedProduct(null)}
           />
           <Footer />
         </div>
@@ -74,7 +75,7 @@ export function StorefrontApp({ className }: StorefrontAppProps) {
         <Header />
         <HeroSection />
         <FeaturedCategories />
-        
+
         {/* Our Collection Section */}
         <section className="py-16 px-4 max-w-7xl mx-auto">
           <div className="text-center mb-12">
@@ -83,19 +84,19 @@ export function StorefrontApp({ className }: StorefrontAppProps) {
               Discover unique, handcrafted pieces made by talented artisans from around the world.
             </p>
           </div>
-          
+
           {loading && (
             <div className="text-center py-8">
               <p className="text-gray-600">Loading products...</p>
             </div>
           )}
-          
+
           {error && (
             <div className="text-center py-8">
               <p className="text-red-600">Error: {error}</p>
             </div>
           )}
-          
+
           {!loading && !error && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {products.map((product) => (
@@ -107,14 +108,14 @@ export function StorefrontApp({ className }: StorefrontAppProps) {
               ))}
             </div>
           )}
-          
+
           {!loading && !error && products.length === 0 && (
             <div className="text-center py-8">
               <p className="text-gray-600">No products available at the moment.</p>
             </div>
           )}
         </section>
-        
+
         <Footer />
       </div>
     </CartProvider>
